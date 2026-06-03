@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도서 대출 시스템</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light p-4">
+    <div class="container" style="max-width: 800px;">
+        <h1 class="mb-4 text-center text-primary">📚 도서 대출 관리 시스템</h1>
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">새로운 도서 대출하기 (Transaction 실행)</h5>
+            </div>
+            <div class="card-body">
+                <form id="loanForm">
+                    <div class="mb-3">
+                        <label for="userId" class="form-label">사용자 ID (User ID)</label>
+                        <input type="number" class="form-control" id="userId" value="1" required>
+                        <div class="form-text">초기 유저 '홍길동'의 ID는 1입니다.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="bookId" class="form-label">도서 ID (Book ID)</label>
+                        <input type="number" class="form-control" id="bookId" value="1" required>
+                        <div class="form-text">초기 도서 '파이썬 웹 개발'의 ID는 1입니다.</div>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">⚡ 대출 실행 (POST /loan)</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">현재 대출 중인 도서 목록 (JOIN Query 결과)</h5>
+                <button id="refreshBtn" class="btn btn-sm btn-outline-light">🔄 새로고침</button>
+            </div>
+            <div class="card-body">
+                <table class="table table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>대출자 이름</th>
+                            <th>대출된 도서명</th>
+                            <th>대출 일시</th>
+                        </tr>
+                    </thead>
+                    <tbody id="loanTableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = "http://127.0.0.1:8000";
+
+        // 1. 현재 대출 목록을 가져오는 함수 (GET /loans/current)
+        async function fetchCurrentLoans() {
+            try {
+                const response = await fetch(`${BACKEND_URL}/loans/current`);
+                const data = await response.json();
+
+                const tbody = document.getElementById("loanTableBody");
+                tbody.innerHTML = ""; // 기존 내용 초기화
+
+                if (data.current_loans.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted">현재 대출 중인 도서가 없습니다.</td></tr>`;
+                    return;
+                }
+
+                data.current_loans.forEach(loan => {
+                    const row = document.createElement("tr");
+                    // 날짜 가독성 처리
+                    const loanDate = new Date(loan.loan_date).toLocaleString('ko-KR');
+
+                    row.innerHTML = `
+                        <td><strong>${loan.user_name}</strong></td>
+                        <td>${loan.book_title}</td>
+                        <td><small class="text-muted">${loanDate}</small></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error("데이터 조회 실패:", error);
+            }
+        }
+
+        // 2. 대출을 요청하는 이벤트 (POST /loan)
+        document.getElementById("loanForm").addEventListener("submit", async (e) => {
+            e.preventDefault(); // 페이지 새로고침 방지
+
+            const userId = document.getElementById("userId").value;
+            const bookId = document.getElementById("bookId").value;
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/loan`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        user_id: parseInt(userId),
+                        book_id: parseInt(bookId)
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert("🎉 " + result.message);
+                    fetchCurrentLoans(); // 목록 갱신
+                } else {
+                    alert("❌ 대출 실패: " + result.detail);
+                }
+            } catch (error) {
+                alert("서버 연결에 실패했습니다.");
+                console.error(error);
+            }
+        });
+
+        // 3. 페이지가 처음 켜질 때와 새로고침 버튼을 누를 때 목록 갱신
+        document.getElementById("refreshBtn").addEventListener("click", fetchCurrentLoans);
+        window.onload = fetchCurrentLoans;
+    </script>
+</body>
+
+</html>
